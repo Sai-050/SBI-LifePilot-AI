@@ -3,6 +3,7 @@ import { GoogleGenerativeAI } from '@google/generative-ai';
 export interface ChatMessage {
   role: 'user' | 'model';
   text: string;
+  timestamp?: string;
 }
 
 export interface FinancialContext {

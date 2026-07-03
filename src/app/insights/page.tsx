@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Sidebar from '@/components/sidebar';
 import { useFinanceData } from '@/hooks/useFinanceData';
 import { DBRecommendation } from '@/lib/types';
+import ChatAssistant from '@/components/chatAssistant';
 import { 
   Sparkles, 
   AlertTriangle, 
@@ -351,7 +352,7 @@ function ProductModal({ rec, userName, monthlyIncome, balance, onClose }: Produc
               <div className="bg-blue-500/5 border border-blue-500/20 rounded-xl p-3 flex items-start gap-2">
                 <Info className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
                 <p className="text-xs text-slate-400 leading-relaxed">
-                  Based on your financial profile, you meet the eligibility criteria for this product. SBI's final approval is subject to document verification and credit assessment.
+                  Based on your financial profile, you meet the eligibility criteria for this product. SBI&apos;s final approval is subject to document verification and credit assessment.
                 </p>
               </div>
             </div>
@@ -423,7 +424,9 @@ export default function InsightsPage() {
     recommendations,
     scoreBreakdown,
     monthlyIncome,
-    balance
+    balance,
+    monthlyExpenses,
+    savingsRate
   } = useFinanceData();
 
   const [selectedRec, setSelectedRec] = useState<DBRecommendation | null>(null);
@@ -506,207 +509,231 @@ export default function InsightsPage() {
           </div>
         </div>
 
-        {/* Life Events Section */}
-        <section className="space-y-4">
-          <h2 className="text-lg font-bold text-white tracking-wide flex items-center gap-2">
-            <Calendar className="w-5 h-5 text-secondary" />
-            Detected Life Events
-          </h2>
+        {/* Grid Wrapper for Content + Sticky Chat Assistant Sidebar */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {lifeEvents.length === 0 ? (
-              <div className="glass-card p-6 border-white/5 text-center col-span-2 text-slate-400 text-xs">
-                No major life events detected in transaction history yet.
-              </div>
-            ) : (
-              lifeEvents.map((event) => (
-                <div key={event.id} className="glass-card p-6 border-white/5 space-y-4 relative overflow-hidden">
-                  <div className="absolute left-0 top-0 bottom-0 w-1 bg-gradient-to-b from-primary to-secondary" />
+          {/* Left Columns (2/3 width) - All Insights Content */}
+          <div className="lg:col-span-2 space-y-8">
 
-                  <div className="flex justify-between items-start pl-2">
-                    <div>
-                      <span className="text-[10px] uppercase tracking-wider font-extrabold text-secondary px-2 py-0.5 rounded-full bg-secondary/15 border border-secondary/25 inline-block">
-                        {event.name}
-                      </span>
-                      <h3 className="text-md font-extrabold text-white mt-2">{event.description}</h3>
-                    </div>
-                    <div className="text-right leading-none shrink-0">
-                      <span className="text-[10px] text-slate-400 block font-semibold uppercase">Confidence</span>
-                      <span className="text-lg font-black text-secondary">{event.confidence}%</span>
-                    </div>
+            {/* Life Events Section */}
+            <section className="space-y-4">
+              <h2 className="text-lg font-bold text-white tracking-wide flex items-center gap-2">
+                <Calendar className="w-5 h-5 text-secondary" />
+                Detected Life Events
+              </h2>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {lifeEvents.length === 0 ? (
+                  <div className="glass-card p-6 border-white/5 text-center col-span-2 text-slate-400 text-xs">
+                    No major life events detected in transaction history yet.
                   </div>
+                ) : (
+                  lifeEvents.map((event) => (
+                    <div key={event.id} className="glass-card p-6 border-white/5 space-y-4 relative overflow-hidden">
+                      <div className="absolute left-0 top-0 bottom-0 w-1 bg-gradient-to-b from-primary to-secondary" />
 
-                  <div className="bg-slate-900/60 p-3 rounded-lg border border-white/5 space-y-1.5 pl-2">
-                    <p className="text-[10px] text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
-                      <Info className="w-3.5 h-3.5 text-secondary" /> Detected Evidence:
-                    </p>
-                    <ul className="space-y-1">
-                      {event.evidence.map((ev, idx) => (
-                        <li key={idx} className="text-[11px] text-slate-300 list-disc list-inside">
-                          {ev}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </section>
-
-        {/* Pattern Analysis & Risk Alerts */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-
-          {/* Risk Alerts */}
-          <div className="glass-card p-6 border-white/5 lg:col-span-1 space-y-4">
-            <h2 className="text-sm font-bold text-white tracking-wide flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 text-warning" />
-              Risk Alerts & Cash Flow Buffers
-            </h2>
-            <div className="space-y-4">
-              <div className="p-3 rounded-xl border border-white/5 bg-white/5 flex items-start gap-3">
-                <div className="p-1 rounded bg-warning/15 text-warning shrink-0 mt-0.5">
-                  <AlertTriangle className="w-4 h-4" />
-                </div>
-                <div className="text-left text-xs leading-normal">
-                  <span className="font-bold text-white block">Discretionary Volatility</span>
-                  Discretionary spending variance was flagged during spikes. Keep a ₹1,00,000 contingency buffer in MODS sweep.
-                </div>
-              </div>
-
-              <div className="p-3 rounded-xl border border-white/5 bg-white/5 flex items-start gap-3">
-                <div className="p-1 rounded bg-secondary/15 text-secondary shrink-0 mt-0.5">
-                  <TrendingUp className="w-4 h-4" />
-                </div>
-                <div className="text-left text-xs leading-normal">
-                  <span className="font-bold text-white block">Income Growth Opportunity</span>
-                  Income increase detected. Divert the extra income into investments on payday via auto-debit SIP.
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Pattern Analysis */}
-          <div className="glass-card p-6 border-white/5 lg:col-span-2 space-y-4">
-            <h2 className="text-sm font-bold text-white tracking-wide">Financial Behavior Evaluation</h2>
-
-            <div className="grid grid-cols-2 gap-4 border-b border-white/5 pb-4">
-              <div>
-                <p className="text-[10px] text-slate-500 uppercase font-bold tracking-wider">Budget Discipline</p>
-                <div className="flex items-center gap-2 mt-1">
-                  <span className="text-sm font-bold text-white">{budgetDiscipline}</span>
-                  <div className="h-2 w-16 bg-slate-800 rounded-full overflow-hidden">
-                    <div
-                      className={`h-full ${budgetDiscipline === 'Excellent' || budgetDiscipline === 'Good' ? 'bg-emerald-400' : 'bg-warning'}`}
-                      style={{ width: budgetDiscipline === 'Excellent' ? '100%' : budgetDiscipline === 'Good' ? '75%' : '40%' }}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div>
-                <p className="text-[10px] text-slate-500 uppercase font-bold tracking-wider">Debt Risk Ratio</p>
-                <span className="text-sm font-bold text-white mt-1 flex items-center gap-1.5">
-                  <CheckCircle className="w-4 h-4 text-emerald-400" /> {debtRisk} Exposure Risk
-                </span>
-              </div>
-            </div>
-
-            <div className="space-y-3 pt-2">
-              <p className="text-[10px] text-slate-500 uppercase font-bold tracking-wider">Strategic Opportunities</p>
-              <ul className="space-y-2">
-                {insights.map((insight, idx) => (
-                  <li key={idx} className="text-xs text-slate-300 flex items-start gap-2 leading-relaxed">
-                    <span className="w-1.5 h-1.5 rounded-full bg-secondary shrink-0 mt-1.5" />
-                    {insight}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </div>
-
-        {/* AI Recommendations & SBI Product Matching */}
-        <section className="space-y-4">
-          <h2 className="text-lg font-bold text-white tracking-wide flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-secondary" />
-            AI Recommended Wealth Actions & SBI Products
-          </h2>
-          <p className="text-xs text-slate-500">
-            Click any product button below to get an AI-powered explanation, eligibility check, and step-by-step application guide.
-          </p>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {recommendations.length === 0 ? (
-              <div className="glass-card p-6 border-white/5 text-center col-span-2 text-slate-400 text-xs">
-                No active recommendations generated yet. Complete events or update goals to trigger.
-              </div>
-            ) : (
-              recommendations.map((rec) => (
-                <div
-                  key={rec.id}
-                  className="glass-card p-6 border-white/5 flex flex-col justify-between space-y-4 hover:border-secondary/25 transition-colors"
-                >
-                  <div>
-                    <div className="flex justify-between items-start">
-                      <h3 className="text-md font-bold text-white tracking-wide">{rec.title}</h3>
-                      <span className={`text-[10px] uppercase font-bold tracking-widest px-2 py-0.5 rounded ${
-                        rec.urgency === 'high'
-                          ? 'bg-red-500/10 border border-red-500/20 text-red-400'
-                          : rec.urgency === 'medium'
-                            ? 'bg-warning/10 border border-warning/20 text-warning'
-                            : 'bg-slate-800 text-slate-400'
-                      }`}>
-                        {rec.urgency} Urgency
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-400 mt-2 leading-relaxed">{rec.description}</p>
-                  </div>
-
-                  {rec.sbi_product && (
-                    <div className="bg-slate-900/60 p-4 rounded-xl border border-white/5 space-y-3 text-left">
-                      <div className="flex justify-between items-center">
+                      <div className="flex justify-between items-start pl-2">
                         <div>
-                          <span className="text-[9px] uppercase tracking-widest font-extrabold text-secondary">
-                            SBI Product Match · {rec.sbi_product.category}
+                          <span className="text-[10px] uppercase tracking-wider font-extrabold text-secondary px-2 py-0.5 rounded-full bg-secondary/15 border border-secondary/25 inline-block">
+                            {event.name}
                           </span>
-                          <h4 className="text-sm font-extrabold text-white mt-0.5">{rec.sbi_product.name}</h4>
+                          <h3 className="text-md font-extrabold text-white mt-2">{event.description}</h3>
                         </div>
-                        {rec.sbi_product.interestRate && (
-                          <div className="text-right">
-                            <span className="text-[9px] text-slate-500 uppercase block font-semibold">Interest Rate</span>
-                            <span className="text-xs font-black text-secondary">{rec.sbi_product.interestRate}</span>
-                          </div>
-                        )}
+                        <div className="text-right leading-none shrink-0">
+                          <span className="text-[10px] text-slate-400 block font-semibold uppercase">Confidence</span>
+                          <span className="text-lg font-black text-secondary">{event.confidence}%</span>
+                        </div>
                       </div>
 
-                      <p className="text-xs font-medium text-slate-300 italic">&ldquo;{rec.sbi_product.headline}&rdquo;</p>
-
-                      <ul className="space-y-1 text-[11px] text-slate-400">
-                        {rec.sbi_product.benefits.map((benefit, bIdx) => (
-                          <li key={bIdx} className="flex items-start gap-1.5">
-                            <span className="text-secondary">✓</span>
-                            <span>{benefit}</span>
-                          </li>
-                        ))}
-                      </ul>
-
-                      {/* ✅ FUNCTIONAL CTA BUTTON */}
-                      <button
-                        onClick={() => setSelectedRec(rec)}
-                        className="w-full mt-2 py-2.5 rounded-lg text-xs font-bold text-white bg-gradient-to-r from-primary to-secondary hover:opacity-90 transition-all flex items-center justify-center gap-1.5 shadow-lg shadow-secondary/10 hover:scale-[1.01] active:scale-[0.99] duration-150 group"
-                      >
-                        <Bot className="w-3.5 h-3.5 group-hover:animate-pulse" />
-                        {rec.sbi_product.ctaText}
-                        <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-                      </button>
+                      <div className="bg-slate-900/60 p-3 rounded-lg border border-white/5 space-y-1.5 pl-2">
+                        <p className="text-[10px] text-slate-500 font-bold uppercase tracking-wider flex items-center gap-1">
+                          <Info className="w-3.5 h-3.5 text-secondary" /> Detected Evidence:
+                        </p>
+                        <ul className="space-y-1">
+                          {event.evidence.map((ev, idx) => (
+                            <li key={idx} className="text-[11px] text-slate-300 list-disc list-inside">
+                              {ev}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
                     </div>
-                  )}
+                  ))
+                )}
+              </div>
+            </section>
+
+            {/* Pattern Analysis & Risk Alerts */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+
+              {/* Risk Alerts */}
+              <div className="glass-card p-6 border-white/5 md:col-span-1 space-y-4">
+                <h2 className="text-sm font-bold text-white tracking-wide flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 text-warning" />
+                  Risk Alerts & Cash Flow Buffers
+                </h2>
+                <div className="space-y-4">
+                  <div className="p-3 rounded-xl border border-white/5 bg-white/5 flex items-start gap-3">
+                    <div className="p-1 rounded bg-warning/15 text-warning shrink-0 mt-0.5">
+                      <AlertTriangle className="w-4 h-4" />
+                    </div>
+                    <div className="text-left text-xs leading-normal">
+                      <span className="font-bold text-white block">Discretionary Volatility</span>
+                      Discretionary spending variance was flagged during spikes. Keep a ₹1,0,000 contingency buffer in MODS sweep.
+                    </div>
+                  </div>
+
+                  <div className="p-3 rounded-xl border border-white/5 bg-white/5 flex items-start gap-3">
+                    <div className="p-1 rounded bg-secondary/15 text-secondary shrink-0 mt-0.5">
+                      <TrendingUp className="w-4 h-4" />
+                    </div>
+                    <div className="text-left text-xs leading-normal">
+                      <span className="font-bold text-white block">Income Growth Opportunity</span>
+                      Income increase detected. Divert the extra income into investments on payday via auto-debit SIP.
+                    </div>
+                  </div>
                 </div>
-              ))
-            )}
+              </div>
+
+              {/* Pattern Analysis */}
+              <div className="glass-card p-6 border-white/5 md:col-span-2 space-y-4">
+                <h2 className="text-sm font-bold text-white tracking-wide">Financial Behavior Evaluation</h2>
+
+                <div className="grid grid-cols-2 gap-4 border-b border-white/5 pb-4">
+                  <div>
+                    <p className="text-[10px] text-slate-500 uppercase font-bold tracking-wider">Budget Discipline</p>
+                    <div className="flex items-center gap-2 mt-1">
+                      <span className="text-sm font-bold text-white">{budgetDiscipline}</span>
+                      <div className="h-2 w-16 bg-slate-800 rounded-full overflow-hidden">
+                        <div
+                          className={`h-full ${budgetDiscipline === 'Excellent' || budgetDiscipline === 'Good' ? 'bg-emerald-400' : 'bg-warning'}`}
+                          style={{ width: budgetDiscipline === 'Excellent' ? '100%' : budgetDiscipline === 'Good' ? '75%' : '40%' }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <p className="text-[10px] text-slate-500 uppercase font-bold tracking-wider">Debt Risk Ratio</p>
+                    <span className="text-sm font-bold text-white mt-1 flex items-center gap-1.5">
+                      <CheckCircle className="w-4 h-4 text-emerald-400" /> {debtRisk} Exposure Risk
+                    </span>
+                  </div>
+                </div>
+
+                <div className="space-y-3 pt-2">
+                  <p className="text-[10px] text-slate-500 uppercase font-bold tracking-wider">Strategic Opportunities</p>
+                  <ul className="space-y-2">
+                    {insights.map((insight, idx) => (
+                      <li key={idx} className="text-xs text-slate-300 flex items-start gap-2 leading-relaxed">
+                        <span className="w-1.5 h-1.5 rounded-full bg-secondary shrink-0 mt-1.5" />
+                        {insight}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            </div>
+
+            {/* AI Recommendations & SBI Product Matching */}
+            <section className="space-y-4">
+              <h2 className="text-lg font-bold text-white tracking-wide flex items-center gap-2">
+                <Sparkles className="w-5 h-5 text-secondary" />
+                AI Recommended Wealth Actions & SBI Products
+              </h2>
+              <p className="text-xs text-slate-500">
+                Click any product button below to get an AI-powered explanation, eligibility check, and step-by-step application guide.
+              </p>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {recommendations.length === 0 ? (
+                  <div className="glass-card p-6 border-white/5 text-center col-span-2 text-slate-400 text-xs">
+                    No active recommendations generated yet. Complete events or update goals to trigger.
+                  </div>
+                ) : (
+                  recommendations.map((rec) => (
+                    <div
+                      key={rec.id}
+                      className="glass-card p-6 border-white/5 flex flex-col justify-between space-y-4 hover:border-secondary/25 transition-colors"
+                    >
+                      <div>
+                        <div className="flex justify-between items-start">
+                          <h3 className="text-md font-bold text-white tracking-wide">{rec.title}</h3>
+                          <span className={`text-[10px] uppercase font-bold tracking-widest px-2 py-0.5 rounded ${
+                            rec.urgency === 'high'
+                              ? 'bg-red-500/10 border border-red-500/20 text-red-400'
+                              : rec.urgency === 'medium'
+                                ? 'bg-warning/10 border border-warning/20 text-warning'
+                                : 'bg-slate-800 text-slate-400'
+                          }`}>
+                            {rec.urgency} Urgency
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-400 mt-2 leading-relaxed">{rec.description}</p>
+                      </div>
+
+                      {rec.sbi_product && (
+                        <div className="bg-slate-900/60 p-4 rounded-xl border border-white/5 space-y-3 text-left">
+                          <div className="flex justify-between items-center">
+                            <div>
+                              <span className="text-[9px] uppercase tracking-widest font-extrabold text-secondary">
+                                SBI Product Match · {rec.sbi_product.category}
+                              </span>
+                              <h4 className="text-sm font-extrabold text-white mt-0.5">{rec.sbi_product.name}</h4>
+                            </div>
+                            {rec.sbi_product.interestRate && (
+                              <div className="text-right">
+                                <span className="text-[9px] text-slate-500 uppercase block font-semibold">Interest Rate</span>
+                                <span className="text-xs font-black text-secondary">{rec.sbi_product.interestRate}</span>
+                              </div>
+                            )}
+                          </div>
+
+                          <p className="text-xs font-medium text-slate-300 italic">&ldquo;{rec.sbi_product.headline}&rdquo;</p>
+
+                          <ul className="space-y-1 text-[11px] text-slate-400">
+                            {rec.sbi_product.benefits.map((benefit, bIdx) => (
+                              <li key={bIdx} className="flex items-start gap-1.5">
+                                <span className="text-secondary">✓</span>
+                                <span>{benefit}</span>
+                              </li>
+                            ))}
+                          </ul>
+
+                          {/* ✅ FUNCTIONAL CTA BUTTON */}
+                          <button
+                            onClick={() => setSelectedRec(rec)}
+                            className="w-full mt-2 py-2.5 rounded-lg text-xs font-bold text-white bg-gradient-to-r from-primary to-secondary hover:opacity-90 transition-all flex items-center justify-center gap-1.5 shadow-lg shadow-secondary/10 hover:scale-[1.01] active:scale-[0.99] duration-150 group"
+                          >
+                            <Bot className="w-3.5 h-3.5 group-hover:animate-pulse" />
+                            {rec.sbi_product.ctaText}
+                            <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+            </section>
+
           </div>
-        </section>
+
+          {/* Right Column (1/3 width) - Sticky Chat Assistant */}
+          <div className="lg:col-span-1 lg:sticky lg:top-8 self-start">
+            <ChatAssistant
+              userProfile={userProfile}
+              balance={balance}
+              monthlyIncome={monthlyIncome}
+              monthlyExpenses={monthlyExpenses}
+              savingsRate={savingsRate}
+              healthScore={healthScore}
+              lifeEvents={lifeEvents}
+              recommendations={recommendations}
+            />
+          </div>
+
+        </div>
 
       </main>
 
@@ -723,3 +750,4 @@ export default function InsightsPage() {
     </div>
   );
 }
+

@@ -18,6 +18,8 @@ import { generate1000MockTransactions } from './demoGenerator';
 import { runFinancialHealthEngine } from '../agents/wellnessAgent';
 import { detectTransactionsLifeEvents, detectGoalMilestone } from '../agents/lifeEventAgent';
 import { generateAgentRecommendations } from '../agents/recommendationAgent';
+import { ChatMessage } from './geminiService';
+
 
 export const DEMO_USER_ID = 'd8b5b7e2-45a7-4b71-b295-69bc92e071dc';
 export const DEMO_USER_EMAIL = 'aditya@demo.sbi.co.in';
@@ -403,3 +405,209 @@ export async function saveUserProfile(userId: string, profileData: Partial<UserP
   const userRef = doc(db, 'users', userId);
   await setDoc(userRef, profileData, { merge: true });
 }
+
+export interface DBChatSession {
+  id: string;
+  user_id: string;
+  title: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DBChatMessage extends ChatMessage {
+  id?: string;
+  user_id: string;
+  session_id?: string;
+}
+
+export async function fetchChatSessions(userId: string): Promise<DBChatSession[]> {
+  const q = query(
+    collection(db, 'chat_sessions'),
+    where('user_id', '==', userId)
+  );
+  try {
+    const snap = await getDocs(q);
+    const sessions: DBChatSession[] = [];
+    snap.forEach(docSnap => {
+      sessions.push({ id: docSnap.id, ...docSnap.data() } as DBChatSession);
+    });
+    // Sort descending by updated_at
+    sessions.sort((a, b) => new Date(b.updated_at || b.created_at || 0).getTime() - new Date(a.updated_at || a.created_at || 0).getTime());
+    return sessions;
+  } catch (error) {
+    console.error('Error fetching chat sessions from Firestore:', error);
+    return [];
+  }
+}
+
+export async function createChatSession(userId: string, title: string): Promise<DBChatSession | null> {
+  try {
+    const sessionData = {
+      user_id: userId,
+      title,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString()
+    };
+    const docRef = await addDoc(collection(db, 'chat_sessions'), sessionData);
+    return {
+      id: docRef.id,
+      ...sessionData
+    };
+  } catch (error) {
+    console.error('Error creating chat session in Firestore:', error);
+    return null;
+  }
+}
+
+export async function renameChatSession(sessionId: string, newTitle: string): Promise<boolean> {
+  try {
+    const sessionRef = doc(db, 'chat_sessions', sessionId);
+    await updateDoc(sessionRef, {
+      title: newTitle,
+      updated_at: new Date().toISOString()
+    });
+    return true;
+  } catch (error) {
+    console.error('Error renaming chat session in Firestore:', error);
+    return false;
+  }
+}
+
+export async function deleteChatSession(sessionId: string): Promise<boolean> {
+  try {
+    const sessionRef = doc(db, 'chat_sessions', sessionId);
+    await deleteDoc(sessionRef);
+
+    const q = query(
+      collection(db, 'chat_history'),
+      where('session_id', '==', sessionId)
+    );
+    const snap = await getDocs(q);
+    if (!snap.empty) {
+      const batch = writeBatch(db);
+      snap.forEach(docSnap => {
+        batch.delete(docSnap.ref);
+      });
+      await batch.commit();
+    }
+    return true;
+  } catch (error) {
+    console.error('Error deleting chat session in Firestore:', error);
+    return false;
+  }
+}
+
+export async function saveChatMessage(
+  userId: string,
+  role: 'user' | 'model',
+  text: string,
+  sessionId?: string
+): Promise<DBChatMessage | null> {
+  try {
+    const messageData: Omit<DBChatMessage, 'id'> = {
+      user_id: userId,
+      role,
+      text,
+      timestamp: new Date().toISOString(),
+      ...(sessionId ? { session_id: sessionId } : {})
+    };
+    const docRef = await addDoc(collection(db, 'chat_history'), messageData);
+
+    if (sessionId) {
+      const sessionRef = doc(db, 'chat_sessions', sessionId);
+      await updateDoc(sessionRef, {
+        updated_at: new Date().toISOString()
+      });
+    }
+
+    return {
+      id: docRef.id,
+      ...messageData
+    };
+  } catch (error) {
+    console.error('Error saving chat message to Firestore:', error);
+    return null;
+  }
+}
+
+export async function fetchChatHistory(userId: string, sessionId?: string): Promise<DBChatMessage[]> {
+  let q;
+  if (sessionId) {
+    q = query(
+      collection(db, 'chat_history'),
+      where('session_id', '==', sessionId)
+    );
+  } else {
+    q = query(
+      collection(db, 'chat_history'),
+      where('user_id', '==', userId)
+    );
+  }
+
+  try {
+    const snap = await getDocs(q);
+    const history: DBChatMessage[] = [];
+    snap.forEach(docSnap => {
+      const data = docSnap.data();
+      // If we are fetching legacy history, skip the messages that have a session_id
+      if (!sessionId && data.session_id) {
+        return;
+      }
+      history.push({ id: docSnap.id, ...data } as DBChatMessage);
+    });
+    // Sort in ascending order of timestamp
+    history.sort((a, b) => new Date(a.timestamp || 0).getTime() - new Date(b.timestamp || 0).getTime());
+    return history;
+  } catch (error) {
+    console.error('Error fetching chat history from Firestore:', error);
+    return [];
+  }
+}
+
+export async function clearChatHistory(userId: string, sessionId?: string): Promise<void> {
+  let q;
+  if (sessionId) {
+    q = query(
+      collection(db, 'chat_history'),
+      where('session_id', '==', sessionId)
+    );
+  } else {
+    q = query(
+      collection(db, 'chat_history'),
+      where('user_id', '==', userId)
+    );
+  }
+
+  try {
+    const snap = await getDocs(q);
+    if (!snap.empty) {
+      const batch = writeBatch(db);
+      snap.forEach(docSnap => {
+        batch.delete(docSnap.ref);
+      });
+      await batch.commit();
+    }
+  } catch (error) {
+    console.error('Error clearing chat history from Firestore:', error);
+  }
+}
+
+export async function migrateLegacyMessagesToSession(
+  userId: string,
+  sessionId: string,
+  legacyMessages: DBChatMessage[]
+): Promise<void> {
+  try {
+    const batch = writeBatch(db);
+    legacyMessages.forEach(msg => {
+      if (msg.id) {
+        const msgRef = doc(db, 'chat_history', msg.id);
+        batch.update(msgRef, { session_id: sessionId });
+      }
+    });
+    await batch.commit();
+  } catch (error) {
+    console.error('Error migrating legacy messages to session:', error);
+  }
+}
+
