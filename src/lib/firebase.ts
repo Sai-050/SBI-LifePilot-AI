@@ -3,7 +3,7 @@ import { getAuth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 
 const firebaseConfig = {
-  apiKey: '',
+  apiKey: 'AIzaSyADxI3nD3lG44N7ZpBXSDsA4rQLPsD_CZY',
   authDomain: 'sbi-lifepilot.firebaseapp.com',
   projectId: 'sbi-lifepilot',
   storageBucket: 'sbi-lifepilot.firebasestorage.app',
